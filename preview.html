@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Avatar 3D Volumétrique</title>
+    <style>
+        body {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0c0c0c 0%, #1a1a2e 50%, #16213e 100%);
+            min-height: 100%;
+            overflow: hidden;
+        }
+        
+        html {
+            height: 100%;
+        }
+        
+        .container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        canvas {
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            background: radial-gradient(circle at 30% 30%, #1a1a2e 0%, #0f0f23 100%);
+            box-shadow: 0 25px 50px rgba(0,0,0,0.8);
+        }
+        
+        .controls {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(15px);
+            padding: 25px;
+            border-radius: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+            color: white;
+            min-width: 280px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        
+        .control-group {
+            margin-bottom: 25px;
+        }
+        
+        .control-group h3 {
+            margin: 0 0 15px 0;
+            color: #64b5f6;
+            font-size: 1.2rem;
+            text-shadow: 0 0 10px rgba(100, 181, 246, 0.5);
+        }
+        
+        .button-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        button {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 16px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+        
+        button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.5);
+        }
+        
+        button.active {
+            background: linear-gradient(45deg, #ff6b6b, #ee5a24);
+            box-shadow: 0 0 25px rgba(255, 107, 107, 0.6);
+        }
+        
+        .slider-container {
+            margin: 15px 0;
+        }
+        
+        .slider-container label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.95rem;
+            color: #e0e0e0;
+        }
+        
+        input[type="range"] {
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: rgba(255,255,255,0.1);
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            cursor: pointer;
+            box-shadow: 0 3px 10px rgba(102, 126, 234, 0.5);
+        }
+        
+        .color-palette {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .color-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            border: 2px solid rgba(255,255,255,0.2);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+        
+        .color-btn:hover {
+            transform: scale(1.15);
+            border-color: white;
+        }
+        
+        .color-btn.active {
+            border-color: #ffeb3b;
+            box-shadow: 0 0 20px rgba(255, 235, 59, 0.8);
+        }
+        
+        .stats {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            font-family: monospace;
+            font-size: 0.9rem;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        @media (max-width: 768px) {
+            .controls {
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                top: auto;
+                border-radius: 20px 20px 0 0;
+                max-height: 45vh;
+                overflow-y: auto;
+                min-width: auto;
+            }
+            
+            canvas {
+                width: 95vw;
+                height: 55vh;
+            }
+            
+            .stats {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <canvas id="canvas3d" width="900" height="700"></canvas>
+        
+        <div class="controls">
+            <div class="control-group">
+                <h3>🎭 Modes d'Animation</h3>
+                <div class="button-grid">
+                    <button onclick="setMode('idle')" class="active" id="idle-btn">🧍 Repos</button>
+                    <button onclick="setMode('dance')" id="dance-btn">💃 Danse</button>
+                    <button onclick="setMode('walk')" id="walk-btn">🚶 Marche</button>
+                    <button onclick="setMode('jump')" id="jump-btn">🦘 Saut</button>
+                    <button onclick="setMode('wave')" id="wave-btn">👋 Salut</button>
+                    <button onclick="setMode('spin')" id="spin-btn">🌪️ Rotation</button>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <h3>⚙️ Contrôles 3D</h3>
+                <div class="slider-container">
+                    <label>Vitesse: <span id="speed-value">1.0</span>x</label>
+                    <input type="range" id="speed-slider" min="0.1" max="3" step="0.1" value="1">
+                </div>
+                <div class="slider-container">
+                    <label>Rotation X: <span id="rotationX-value">15</span>°</label>
+                    <input type="range" id="rotationX-slider" min="-45" max="45" step="5" value="15">
+                </div>
+                <div class="slider-container">
+                    <label>Rotation Y: <span id="rotationY-value">0</span>°</label>
+                    <input type="range" id="rotationY-slider" min="0" max="360" step="5" value="0">
+                </div>
+                <div class="slider-container">
+                    <label>Zoom: <span id="zoom-value">1.0</span>x</label>
+                    <input type="range" id="zoom-slider" min="0.5" max="2.5" step="0.1" value="1">
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <h3>🎨 Couleurs Avatar</h3>
+                <div class="color-palette">
+                    <div class="color-btn active" style="background: linear-gradient(45deg, #ff6b35, #f7931e)" onclick="changeColor('#ff6b35')" data-color="#ff6b35"></div>
+                    <div class="color-btn" style="background: linear-gradient(45deg, #4ecdc4, #44a08d)" onclick="changeColor('#4ecdc4')" data-color="#4ecdc4"></div>
+                    <div class="color-btn" style="background: linear-gradient(45deg, #667eea, #764ba2)" onclick="changeColor('#667eea')" data-color="#667eea"></div>
+                    <div class="color-btn" style="background: linear-gradient(45deg, #f093fb, #f5576c)" onclick="changeColor('#f093fb')" data-color="#f093fb"></div>
+                    <div class="color-btn" style="background: linear-gradient(45deg, #4facfe, #00f2fe)" onclick="changeColor('#4facfe')" data-color="#4facfe"></div>
+                    <div class="color-btn" style="background: linear-gradient(45deg, #43e97b, #38f9d7)" onclick="changeColor('#43e97b')" data-color="#43e97b"></div>
+                    <div class="color-btn" style="background: linear-gradient(45deg, #fa709a, #fee140)" onclick="changeColor('#fa709a')" data-color="#fa709a"></div>
+                    <div class="color-btn" style="background: linear-gradient(45deg, #a8edea, #fed6e3)" onclick="changeColor('#a8edea')" data-color="#a8edea"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="stats">
+            <div>FPS: <span id="fps">60</span></div>
+            <div>Mode: <span id="current-mode">Repos</span></div>
+            <div>Polygones: <span id="poly-count">~2500</span></div>
+            <div>Lumières: <span id="light-count">3</span></div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas3d');
+        const ctx = canvas.getContext('2d');
+        
+        // Variables globales
+        let animationMode = 'idle';
+        let animationSpeed = 1.0;
+        let rotationX = 15;
+        let rotationY = 0;
+        let zoom = 1.0;
+        let currentColor = '#ff6b35';
+        let frameCount = 0;
+        let lastTime = 0;
+        let fps = 60;
+        let time = 0;
+        
+        // Configuration de l'éclairage
+        const lights = [
+            { x: -200, y: -300, z: 200, intensity: 0.8, color: [255, 255, 255] },
+            { x: 200, y: -200, z: 100, intensity: 0.6, color: [100, 150, 255] },
+            { x: 0, y: 200, z: -100, intensity: 0.4, color: [255, 200, 100] }
+        ];
+        
+        // Classe pour les objets 3D
+        class Object3D {
+            constructor(vertices, faces) {
+                this.vertices = vertices;
+                this.faces = faces;
+                this.transformedVertices = [];
+            }
+            
+            transform(rotX, rotY, rotZ, translateX, translateY, translateZ, scale = 1) {
+                this.transformedVertices = this.vertices.map(vertex => {
+                    let [x, y, z] = vertex;
+                    
+                    // Mise à l'échelle
+                    x *= scale; y *= scale; z *= scale;
+                    
+                    // Rotation X
+                    const cosX = Math.cos(rotX);
+                    const sinX = Math.sin(rotX);
+                    let newY = y * cosX - z * sinX;
+                    let newZ = y * sinX + z * cosX;
+                    y = newY; z = newZ;
+                    
+                    // Rotation Y
+                    const cosY = Math.cos(rotY);
+                    const sinY = Math.sin(rotY);
+                    let newX = x * cosY + z * sinY;
+                    newZ = -x * sinY + z * cosY;
+                    x = newX; z = newZ;
+                    
+                    // Rotation Z
+                    const cosZ = Math.cos(rotZ);
+                    const sinZ = Math.sin(rotZ);
+                    newX = x * cosZ - y * sinZ;
+                    newY = x * sinZ + y * cosZ;
+                    x = newX; y = newY;
+                    
+                    // Translation
+                    x += translateX;
+                    y += translateY;
+                    z += translateZ;
+                    
+                    return [x, y, z];
+                });
+            }
+            
+            project() {
+                const centerX = canvas.width / 2;
+                const centerY = canvas.height / 2;
+                const focalLength = 400;
+                
+                return this.transformedVertices.map(([x, y, z]) => {
+                    const perspective = focalLength / (focalLength + z);
+                    return {
+                        x: centerX + x * perspective * zoom,
+                        y: centerY + y * perspective * zoom,
+                        z: z
+                    };
+                });
+            }
+        }
+        
+        // Fonction pour créer une sphère
+        function createSphere(radius, segments = 16) {
+            const vertices = [];
+            const faces = [];
+            
+            // Créer les vertices
+            for (let i = 0; i <= segments; i++) {
+                const lat = (i * Math.PI) / segments;
+                for (let j = 0; j <= segments; j++) {
+                    const lon = (j * 2 * Math.PI) / segments;
+                    const x = radius * Math.sin(lat) * Math.cos(lon);
+                    const y = radius * Math.cos(lat);
+                    const z = radius * Math.sin(lat) * Math.sin(lon);
+                    vertices.push([x, y, z]);
+                }
+            }
+            
+            // Créer les faces
+            for (let i = 0; i < segments; i++) {
+                for (let j = 0; j < segments; j++) {
+                    const first = i * (segments + 1) + j;
+                    const second = first + segments + 1;
+                    
+                    faces.push([first, second, first + 1]);
+                    faces.push([second, second + 1, first + 1]);
+                }
+            }
+            
+            return new Object3D(vertices, faces);
+        }
+        
+        // Fonction pour créer un cylindre
+        function createCylinder(radius, height, segments = 12) {
+            const vertices = [];
+            const faces = [];
+            
+            // Vertices du haut et du bas
+            for (let i = 0; i <= segments; i++) {
+                const angle = (i * 2 * Math.PI) / segments;
+                const x = radius * Math.cos(angle);
+                const z = radius * Math.sin(angle);
+                vertices.push([x, -height/2, z]); // Bas
+                vertices.push([x, height/2, z]);  // Haut
+            }
+            
+            // Faces latérales
+            for (let i = 0; i < segments; i++) {
+                const i1 = i * 2;
+                const i2 = i1 + 1;
+                const i3 = ((i + 1) % segments) * 2;
+                const i4 = i3 + 1;
+                
+                faces.push([i1, i3, i2]);
+                faces.push([i2, i3, i4]);
+            }
+            
+            return new Object3D(vertices, faces);
+        }
+        
+        // Créer les parties du corps
+        const bodyParts = {
+            head: createSphere(25, 12),
+            torso: createCylinder(20, 60, 8),
+            leftUpperArm: createCylinder(8, 30, 6),
+            leftLowerArm: createCylinder(6, 25, 6),
+            rightUpperArm: createCylinder(8, 30, 6),
+            rightLowerArm: createCylinder(6, 25, 6),
+            leftUpperLeg: createCylinder(10, 35, 6),
+            leftLowerLeg: createCylinder(8, 30, 6),
+            rightUpperLeg: createCylinder(10, 35, 6),
+            rightLowerLeg: createCylinder(8, 30, 6),
+            leftFoot: createSphere(12, 8),
+            rightFoot: createSphere(12, 8)
+        };
+        
+        // Positions et rotations des parties du corps
+        let bodyState = {
+            head: { x: 0, y: -80, z: 0, rotX: 0, rotY: 0, rotZ: 0 },
+            torso: { x: 0, y: -20, z: 0, rotX: 0, rotY: 0, rotZ: 0 },
+            leftUpperArm: { x: -25, y: -50, z: 0, rotX: 0, rotY: 0, rotZ: 0.3 },
+            leftLowerArm: { x: -40, y: -25, z: 0, rotX: 0, rotY: 0, rotZ: 0.5 },
+            rightUpperArm: { x: 25, y: -50, z: 0, rotX: 0, rotY: 0, rotZ: -0.3 },
+            rightLowerArm: { x: 40, y: -25, z: 0, rotX: 0, rotY: 0, rotZ: -0.5 },
+            leftUpperLeg: { x: -10, y: 20, z: 0, rotX: 0, rotY: 0, rotZ: 0 },
+            leftLowerLeg: { x: -12, y: 50, z: 0, rotX: 0, rotY: 0, rotZ: 0 },
+            rightUpperLeg: { x: 10, y: 20, z: 0, rotX: 0, rotY: 0, rotZ: 0 },
+            rightLowerLeg: { x: 12, y: 50, z: 0, rotX: 0, rotY: 0, rotZ: 0 },
+            leftFoot: { x: -15, y: 75, z: 0, rotX: 0, rotY: 0, rotZ: 0 },
+            rightFoot: { x: 15, y: 75, z: 0, rotX: 0, rotY: 0, rotZ: 0 }
+        };
+        
+        // Fonction pour calculer l'éclairage
+        function calculateLighting(normal, position) {
+            let totalLight = [0, 0, 0];
+            
+            lights.forEach(light => {
+                const lightDir = [
+                    light.x - position[0],
+                    light.y - position[1],
+                    light.z - position[2]
+                ];
+                
+                const lightDist = Math.sqrt(lightDir[0]**2 + lightDir[1]**2 + lightDir[2]**2);
+                lightDir[0] /= lightDist;
+                lightDir[1] /= lightDist;
+                lightDir[2] /= lightDist;
+                
+                const dotProduct = Math.max(0, 
+                    normal[0] * lightDir[0] + 
+                    normal[1] * lightDir[1] + 
+                    normal[2] * lightDir[2]
+                );
+                
+                const attenuation = light.intensity / (1 + lightDist * 0.001);
+                
+                totalLight[0] += light.color[0] * dotProduct * attenuation;
+                totalLight[1] += light.color[1] * dotProduct * attenuation;
+                totalLight[2] += light.color[2] * dotProduct * attenuation;
+            });
+            
+            return [
+                Math.min(255, totalLight[0]),
+                Math.min(255, totalLight[1]),
+                Math.min(255, totalLight[2])
+            ];
+        }
+        
+        // Fonction pour calculer la normale d'une face
+        function calculateNormal(v1, v2, v3) {
+            const u = [v2[0] - v1[0], v2[1] - v1[1], v2[2] - v1[2]];
+            const v = [v3[0] - v1[0], v3[1] - v1[1], v3[2] - v1[2]];
+            
+            const normal = [
+                u[1] * v[2] - u[2] * v[1],
+                u[2] * v[0] - u[0] * v[2],
+                u[0] * v[1] - u[1] * v[0]
+            ];
+            
+            const length = Math.sqrt(normal[0]**2 + normal[1]**2 + normal[2]**2);
+            return [normal[0]/length, normal[1]/length, normal[2]/length];
+        }
+        
+        // Fonction pour dessiner un objet 3D
+        function drawObject3D(obj, color) {
+            const projectedVertices = obj.project();
+            const faces = [];
+            
+            // Calculer les faces avec leur profondeur
+            obj.faces.forEach(face => {
+                const v1 = obj.transformedVertices[face[0]];
+                const v2 = obj.transformedVertices[face[1]];
+                const v3 = obj.transformedVertices[face[2]];
+                
+                const p1 = projectedVertices[face[0]];
+                const p2 = projectedVertices[face[1]];
+                const p3 = projectedVertices[face[2]];
+                
+                const avgZ = (p1.z + p2.z + p3.z) / 3;
+                const normal = calculateNormal(v1, v2, v3);
+                
+                // Backface culling
+                if (normal[2] > 0) {
+                    const center = [(v1[0] + v2[0] + v3[0])/3, (v1[1] + v2[1] + v3[1])/3, (v1[2] + v2[2] + v3[2])/3];
+                    const lighting = calculateLighting(normal, center);
+                    
+                    faces.push({
+                        points: [p1, p2, p3],
+                        depth: avgZ,
+                        lighting: lighting
+                    });
+                }
+            });
+            
+            // Trier les faces par profondeur
+            faces.sort((a, b) => a.depth - b.depth);
+            
+            // Dessiner les faces
+            faces.forEach(face => {
+                const baseColor = hexToRgb(color);
+                const litColor = [
+                    Math.min(255, baseColor.r * face.lighting[0] / 255),
+                    Math.min(255, baseColor.g * face.lighting[1] / 255),
+                    Math.min(255, baseColor.b * face.lighting[2] / 255)
+                ];
+                
+                ctx.fillStyle = `rgb(${Math.floor(litColor[0])}, ${Math.floor(litColor[1])}, ${Math.floor(litColor[2])})`;
+                ctx.strokeStyle = `rgb(${Math.floor(litColor[0] * 0.8)}, ${Math.floor(litColor[1] * 0.8)}, ${Math.floor(litColor[2] * 0.8)})`;
+                ctx.lineWidth = 0.5;
+                
+                ctx.beginPath();
+                ctx.moveTo(face.points[0].x, face.points[0].y);
+                ctx.lineTo(face.points[1].x, face.points[1].y);
+                ctx.lineTo(face.points[2].x, face.points[2].y);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            });
+        }
+        
+        // Fonction pour convertir hex en RGB
+        function hexToRgb(hex) {
+            const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+            return result ? {
+                r: parseInt(result[1], 16),
+                g: parseInt(result[2], 16),
+                b: parseInt(result[3], 16)
+            } : null;
+        }
+        
+        // Animations
+        const animations = {
+            idle: (time) => {
+                const breathe = Math.sin(time * 0.002) * 0.05;
+                bodyState.head.y = -80 + breathe * 20;
+                bodyState.torso.y = -20 + breathe * 10;
+                bodyState.head.rotZ = Math.sin(time * 0.001) * 0.1;
+            },
+            
+            dance: (time) => {
+                const beat = time * 0.008 * animationSpeed;
+                const sway = Math.sin(beat) * 0.3;
+                const bounce = Math.abs(Math.sin(beat * 2)) * 15;
+                
+                bodyState.head.y = -80 - bounce;
+                bodyState.torso.y = -20 - bounce * 0.5;
+                bodyState.torso.rotZ = sway;
+                
+                bodyState.leftUpperArm.rotZ = 0.3 + Math.sin(beat + Math.PI) * 0.8;
+                bodyState.rightUpperArm.rotZ = -0.3 + Math.sin(beat) * 0.8;
+                bodyState.leftLowerArm.rotZ = 0.5 + Math.sin(beat + Math.PI) * 0.5;
+                bodyState.rightLowerArm.rotZ = -0.5 + Math.sin(beat) * 0.5;
+            },
+            
+            walk: (time) => {
+                const step = time * 0.01 * animationSpeed;
+                const legSwing = Math.sin(step) * 0.4;
+                const armSwing = Math.sin(step) * 0.3;
+                const bob = Math.abs(Math.sin(step * 2)) * 8;
+                
+                bodyState.head.y = -80 - bob;
+                bodyState.torso.y = -20 - bob * 0.5;
+                
+                bodyState.leftUpperLeg.rotX = legSwing;
+                bodyState.rightUpperLeg.rotX = -legSwing;
+                bodyState.leftLowerLeg.rotX = Math.max(0, legSwing);
+                bodyState.rightLowerLeg.rotX = Math.max(0, -legSwing);
+                
+                bodyState.leftUpperArm.rotX = -armSwing;
+                bodyState.rightUpperArm.rotX = armSwing;
+            },
+            
+            jump: (time) => {
+                const jumpCycle = (time * 0.005 * animationSpeed) % (Math.PI * 2);
+                const jumpHeight = Math.max(0, Math.sin(jumpCycle)) * 60;
+                const squat = jumpCycle < Math.PI ? Math.sin(jumpCycle) * 0.2 : 0;
+                
+                bodyState.head.y = -80 - jumpHeight;
+                bodyState.torso.y = -20 - jumpHeight + squat * 20;
+                
+                if (jumpHeight > 0) {
+                    bodyState.leftUpperLeg.rotX = -squat;
+                    bodyState.rightUpperLeg.rotX = -squat;
+                    bodyState.leftLowerLeg.rotX = squat * 2;
+                    bodyState.rightLowerLeg.rotX = squat * 2;
+                    
+                    bodyState.leftUpperArm.rotX = -jumpHeight * 0.01;
+                    bodyState.rightUpperArm.rotX = -jumpHeight * 0.01;
+                }
+            },
+            
+            wave: (time) => {
+                const wave = Math.sin(time * 0.01 * animationSpeed);
+                
+                bodyState.rightUpperArm.rotZ = -0.3 - Math.abs(wave) * 1.2;
+                bodyState.rightLowerArm.rotZ = -0.5 - Math.abs(wave) * 0.8;
+                bodyState.head.rotY = wave * 0.2;
+            },
+            
+            spin: (time) => {
+                const spinSpeed = time * 0.01 * animationSpeed;
+                rotationY = (spinSpeed * 57.3) % 360;
+                
+                const centrifugal = Math.sin(spinSpeed) * 0.5;
+                bodyState.leftUpperArm.rotZ = 0.3 - centrifugal;
+                bodyState.rightUpperArm.rotZ = -0.3 + centrifugal;
+            }
+        };
+        
+        // Fonction de rendu principal
+        function render() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Dessiner le sol avec reflet
+            const gradient = ctx.createRadialGradient(canvas.width/2, canvas.height - 50, 0, canvas.width/2, canvas.height - 50, 200 * zoom);
+            gradient.addColorStop(0, 'rgba(255,255,255,0.1)');
+            gradient.addColorStop(1, 'rgba(255,255,255,0.02)');
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.ellipse(canvas.width/2, canvas.height - 50, 150 * zoom, 30 * zoom, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Transformer et dessiner chaque partie du corps
+            Object.keys(bodyParts).forEach(partName => {
+                const part = bodyParts[partName];
+                const state = bodyState[partName];
+                
+                part.transform(
+                    (rotationX * Math.PI / 180) + state.rotX,
+                    (rotationY * Math.PI / 180) + state.rotY,
+                    state.rotZ,
+                    state.x,
+                    state.y,
+                    state.z,
+                    1
+                );
+                
+                drawObject3D(part, currentColor);
+            });
+        }
+        
+        // Boucle d'animation
+        function animate(currentTime) {
+            time = currentTime;
+            
+            // Calculer FPS
+            if (currentTime - lastTime >= 1000) {
+                fps = Math.round(frameCount * 1000 / (currentTime - lastTime));
+                document.getElementById('fps').textContent = fps;
+                frameCount = 0;
+                lastTime = currentTime;
+            }
+            frameCount++;
+            
+            // Appliquer l'animation
+            if (animations[animationMode]) {
+                animations[animationMode](currentTime);
+            }
+            
+            // Rendu
+            render();
+            
+            requestAnimationFrame(animate);
+        }
+        
+        // Fonctions de contrôle
+        function setMode(mode) {
+            animationMode = mode;
+            
+            // Réinitialiser les positions
+            bodyState = {
+                head: { x: 0, y: -80, z: 0, rotX: 0, rotY: 0, rotZ: 0 },
+                torso: { x: 0, y: -20, z: 0, rotX: 0, rotY: 0, rotZ: 0 },
+                leftUpperArm: { x: -25, y: -50, z: 0, rotX: 0, rotY: 0, rotZ: 0.3 },
+                leftLowerArm: { x: -40, y: -25, z: 0, rotX: 0, rotY: 0, rotZ: 0.5 },
+                rightUpperArm: { x: 25, y: -50, z: 0, rotX: 0, rotY: 0, rotZ: -0.3 },
+                rightLowerArm: { x: 40, y: -25, z: 0, rotX: 0, rotY: 0, rotZ: -0.5 },
+                leftUpperLeg: { x: -10, y: 20, z: 0, rotX: 0, rotY: 0, rotZ: 0 },
+                leftLowerLeg: { x: -12, y: 50, z: 0, rotX: 0, rotY: 0, rotZ: 0 },
+                rightUpperLeg: { x: 10, y: 20, z: 0, rotX: 0, rotY: 0, rotZ: 0 },
+                rightLowerLeg: { x: 12, y: 50, z: 0, rotX: 0, rotY: 0, rotZ: 0 },
+                leftFoot: { x: -15, y: 75, z: 0, rotX: 0, rotY: 0, rotZ: 0 },
+                rightFoot: { x: 15, y: 75, z: 0, rotX: 0, rotY: 0, rotZ: 0 }
+            };
+            
+            document.querySelectorAll('button').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(mode + '-btn').classList.add('active');
+            
+            const modeNames = {
+                idle: 'Repos',
+                dance: 'Danse',
+                walk: 'Marche',
+                jump: 'Saut',
+                wave: 'Salut',
+                spin: 'Rotation'
+            };
+            document.getElementById('current-mode').textContent = modeNames[mode];
+        }
+        
+        function changeColor(color) {
+            currentColor = color;
+            document.querySelectorAll('.color-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelector(`[data-color="${color}"]`).classList.add('active');
+        }
+        
+        // Event listeners
+        document.getElementById('speed-slider').addEventListener('input', (e) => {
+            animationSpeed = parseFloat(e.target.value);
+            document.getElementById('speed-value').textContent = animationSpeed.toFixed(1);
+        });
+        
+        document.getElementById('rotationX-slider').addEventListener('input', (e) => {
+            rotationX = parseInt(e.target.value);
+            document.getElementById('rotationX-value').textContent = rotationX;
+        });
+        
+        document.getElementById('rotationY-slider').addEventListener('input', (e) => {
+            if (animationMode !== 'spin') {
+                rotationY = parseInt(e.target.value);
+                document.getElementById('rotationY-value').textContent = rotationY;
+            }
+        });
+        
+        document.getElementById('zoom-slider').addEventListener('input', (e) => {
+            zoom = parseFloat(e.target.value);
+            document.getElementById('zoom-value').textContent = zoom.toFixed(1);
+        });
+        
+        // Démarrer l'animation
+        animate(0);
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9945116f569f8f0a',t:'MTc2MTQzMDQ3OS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
